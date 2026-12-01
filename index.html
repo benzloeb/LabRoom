@@ -418,6 +418,7 @@ body{font-size:15px}
 .dr .seqrow input{flex:1 1 220px; min-width:0; font-family:var(--f-mono); font-size:1rem; letter-spacing:.12em; text-transform:uppercase;
   padding:7px 10px; border:1px solid var(--line); border-radius:8px; background:var(--panel); color:var(--ink)}
 .dr .pairs{display:flex; gap:18px; flex-wrap:wrap; font-size:.9rem}
+.dr .pair{display:inline-flex; align-items:center; gap:8px}
 .dr .chip{display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; border-radius:5px;
   font-family:var(--f-mono); font-weight:600; font-size:.8rem; color:var(--panel)}
 .dr .legend{display:flex; gap:18px; flex-wrap:wrap; font-size:.88rem; color:var(--muted)}
@@ -1335,13 +1336,13 @@ a:focus-visible{outline:3px solid var(--accent); outline-offset:2px; border-radi
         <input id="drSeq" type="text" maxlength="20" autocomplete="off" spellcheck="false" aria-label="Top strand sequence, 4 to 20 bases">
       </div>
       <div class="pairs">
-        <span><span class="chip" style="background:var(--baseA)">A</span> pairs with <span class="chip" style="background:var(--baseT)">T</span></span>
-        <span><span class="chip" style="background:var(--baseC)">C</span> pairs with <span class="chip" style="background:var(--baseG)">G</span></span>
+        <span class="pair"><svg width="54" height="22" viewBox="0 0 54 22" aria-hidden="true"><path d="M1 2H23v5l5 4-5 4v5H1z" style="fill:var(--baseA)"/><path d="M53 2H25v4l6 5-6 5v4H53z" style="fill:var(--baseT)"/><text x="11" y="15" text-anchor="middle" style="fill:var(--panel); font:600 12px var(--f-mono)">A</text><text x="41" y="15" text-anchor="middle" style="fill:var(--panel); font:600 12px var(--f-mono)">T</text></svg>A pairs with T</span>
+        <span class="pair"><svg width="54" height="22" viewBox="0 0 54 22" aria-hidden="true"><path d="M1 2H23v4q10 5 0 10v4H1z" style="fill:var(--baseG)"/><path d="M53 2H25v3.5q11 5.5 0 11V20H53z" style="fill:var(--baseC)"/><text x="11" y="15" text-anchor="middle" style="fill:var(--panel); font:600 12px var(--f-mono)">G</text><text x="41" y="15" text-anchor="middle" style="fill:var(--panel); font:600 12px var(--f-mono)">C</text></svg>G pairs with C</span>
       </div>
       <div class="legend">
-        <span><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="var(--panel)" stroke="var(--ink)" stroke-width="1.6"/></svg>Helicase</span>
-        <span><svg width="22" height="14" viewBox="0 0 22 14" aria-hidden="true"><rect x="1" y="1.5" width="20" height="11" rx="5.5" fill="var(--panel)" stroke="var(--ink)" stroke-width="1.6"/></svg>DNA polymerase</span>
-        <span><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 14.5 8 8 14.5 1.5 8z" fill="var(--panel)" stroke="var(--ink)" stroke-width="1.6"/></svg>Ligase</span>
+        <span><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" style="fill:var(--panel)" stroke="var(--ink)" stroke-width="1.6"/></svg>Helicase</span>
+        <span><svg width="22" height="14" viewBox="0 0 22 14" aria-hidden="true"><rect x="1" y="1.5" width="20" height="11" rx="5.5" style="fill:var(--panel)" stroke="var(--ink)" stroke-width="1.6"/></svg>DNA polymerase</span>
+        <span><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 14.5 8 8 14.5 1.5 8z" style="fill:var(--panel)" stroke="var(--ink)" stroke-width="1.6"/></svg>Ligase</span>
       </div>
       <div class="legend">
         <span><i style="background:var(--ink)"></i>Original strand</span>
@@ -4506,14 +4507,24 @@ const topNew = i => topOld(i) + gap;
 const botNew = i => botOld(i) - gap;
 
 function rr(c, x, y, w, h, r){ c.beginPath(); if(c.roundRect) c.roundRect(x, y, w, h, r); else c.rect(x, y, w, h); }
-// one nucleotide: a coloured half-rung from its strand toward its partner, with its letter
+// one nucleotide: a coloured half-rung from its strand toward its partner, with its letter.
+// Its pairing edge fits its partner like a puzzle piece: A's point fits T's V-notch,
+// G's round bump fits C's round notch. An unpaired base shows the slot its partner needs.
 function base(c, x, y, dir, letter, alpha){
-  const bw = Math.max(9, Math.min(24, cw*0.6)), bh = gap/2 - 1.5;
+  const bw = Math.max(9, Math.min(24, cw*0.6)), hw = bw/2, bh = gap/2 - 1.5;   // bh: from the strand to just short of the middle
+  const k = Math.min(hw*0.62, 7);                                             // half-width of the point or bump
+  c.save(); c.translate(x, y); c.scale(1, dir);                               // +y now points toward the partner
   c.globalAlpha = alpha; c.fillStyle = C[letter];
-  rr(c, x - bw/2, dir > 0 ? y : y - bh, bw, bh, 3); c.fill();
+  c.beginPath(); c.moveTo(-hw, 0); c.lineTo(hw, 0); c.lineTo(hw, bh);
+  if(letter === 'A'){ c.lineTo(k, bh); c.lineTo(0, bh + k); c.lineTo(-k, bh); }                     // point
+  else if(letter === 'T'){ c.lineTo(k + 1.5, bh); c.lineTo(0, bh - k + 0.5); c.lineTo(-k - 1.5, bh); } // V-notch
+  else if(letter === 'G'){ c.lineTo(k, bh); c.quadraticCurveTo(0, bh + 2*k, -k, bh); }                // round bump
+  else { c.lineTo(k + 1.5, bh); c.quadraticCurveTo(0, bh - 2*k + 1, -k - 1.5, bh); }                  // round notch (C)
+  c.lineTo(-hw, bh); c.closePath(); c.fill();
+  c.restore();
   if(bw >= 11){
-    c.fillStyle = C.panel; c.font = '600 ' + (bw >= 16 ? 12 : 10) + 'px ' + MONO; c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.fillText(letter, x, y + dir*bh/2 + 1);
+    c.globalAlpha = alpha; c.fillStyle = C.panel; c.font = '600 ' + (bw >= 16 ? 12 : 10) + 'px ' + MONO; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText(letter, x, y + dir*(bh - k)*0.5 + 1);
   }
   c.globalAlpha = 1;
 }
