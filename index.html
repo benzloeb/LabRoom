@@ -1336,8 +1336,8 @@ a:focus-visible{outline:3px solid var(--accent); outline-offset:2px; border-radi
         <input id="drSeq" type="text" maxlength="20" autocomplete="off" spellcheck="false" aria-label="Top strand sequence, 4 to 20 bases">
       </div>
       <div class="pairs">
-        <span class="pair"><svg width="54" height="22" viewBox="0 0 54 22" aria-hidden="true"><path d="M1 2H23v4h5v10h-5v4H1z" style="fill:var(--baseA)"/><path d="M53 2H25v3h6v12h-6v3H53z" style="fill:var(--baseT)"/><text x="11" y="15" text-anchor="middle" style="fill:var(--panel); font:600 12px var(--f-mono)">A</text><text x="41" y="15" text-anchor="middle" style="fill:var(--panel); font:600 12px var(--f-mono)">T</text></svg>A pairs with T</span>
-        <span class="pair"><svg width="54" height="22" viewBox="0 0 54 22" aria-hidden="true"><path d="M1 2H23v4a5 5 0 0 1 0 10v4H1z" style="fill:var(--baseG)"/><path d="M53 2H25V5.34A6 6 0 0 1 25 16.66V20H53z" style="fill:var(--baseC)"/><text x="11" y="15" text-anchor="middle" style="fill:var(--panel); font:600 12px var(--f-mono)">G</text><text x="41" y="15" text-anchor="middle" style="fill:var(--panel); font:600 12px var(--f-mono)">C</text></svg>G pairs with C</span>
+        <span class="pair"><svg width="54" height="22" viewBox="0 0 54 22" aria-hidden="true"><path d="M1 2H24v4h5v10h-5v4H1z" style="fill:var(--baseA)"/><path d="M53 2H24v4h5v10h-5v4H53z" style="fill:var(--baseT)"/><text x="11" y="15" text-anchor="middle" style="fill:var(--panel); font:600 12px var(--f-mono)">A</text><text x="41" y="15" text-anchor="middle" style="fill:var(--panel); font:600 12px var(--f-mono)">T</text></svg>A pairs with T</span>
+        <span class="pair"><svg width="54" height="22" viewBox="0 0 54 22" aria-hidden="true"><path d="M1 2H24v4a5 5 0 0 1 0 10v4H1z" style="fill:var(--baseG)"/><path d="M53 2H24v4a5 5 0 0 1 0 10v4H53z" style="fill:var(--baseC)"/><text x="11" y="15" text-anchor="middle" style="fill:var(--panel); font:600 12px var(--f-mono)">G</text><text x="41" y="15" text-anchor="middle" style="fill:var(--panel); font:600 12px var(--f-mono)">C</text></svg>G pairs with C</span>
       </div>
       <div class="legend">
         <span><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" style="fill:var(--panel)" stroke="var(--ink)" stroke-width="1.6"/></svg>Helicase</span>
@@ -4511,19 +4511,16 @@ function rr(c, x, y, w, h, r){ c.beginPath(); if(c.roundRect) c.roundRect(x, y, 
 // Its pairing edge fits its partner like a puzzle piece: A's square tab fits T's square slot,
 // G's round bump fits C's round socket. An unpaired base shows the slot its partner needs.
 function base(c, x, y, dir, letter, alpha){
-  const bw = Math.max(9, Math.min(24, cw*0.6)), hw = bw/2, bh = gap/2 - 1.5;   // bh: from the strand to just short of the middle
+  const bw = Math.max(9, Math.min(24, cw*0.6)), hw = bw/2, bh = gap/2;   // bh: from the strand to the middle, where its partner begins
   const k = Math.min(hw*0.6, 7);                                              // half-width of the tab or bump
   c.save(); c.translate(x, y); c.scale(1, dir);                               // +y now points toward the partner
   c.globalAlpha = alpha; c.fillStyle = C[letter];
   c.beginPath(); c.moveTo(-hw, 0); c.lineTo(hw, 0); c.lineTo(hw, bh);
-  if(letter === 'A'){ c.lineTo(k, bh); c.lineTo(k, bh + k); c.lineTo(-k, bh + k); c.lineTo(-k, bh); }                       // square tab
-  else if(letter === 'T'){ c.lineTo(k + 1.5, bh); c.lineTo(k + 1.5, bh - k + 1); c.lineTo(-k - 1.5, bh - k + 1); c.lineTo(-k - 1.5, bh); } // square slot
-  else if(letter === 'G'){ c.lineTo(k, bh); c.arc(0, bh, k, 0, Math.PI, false); }                                          // round bump
-  else {                                                                                                                   // round socket (C):
-    // centred exactly where G's bump is centred (3 px past C's edge), 1 px wider, so the bump sits snugly inside
-    const r = k + 1, xe = Math.sqrt(Math.max(0.01, r*r - 9)), a0 = Math.atan2(-3, xe);
-    c.lineTo(xe, bh); c.arc(0, bh + 3, r, a0, Math.PI - a0, true);
-  }
+  // partners are exact complements around the same midline point, so a pair fills the gap with no seam
+  if(letter === 'A'){ c.lineTo(k, bh); c.lineTo(k, bh + k); c.lineTo(-k, bh + k); c.lineTo(-k, bh); }      // square tab
+  else if(letter === 'T'){ c.lineTo(k, bh); c.lineTo(k, bh - k); c.lineTo(-k, bh - k); c.lineTo(-k, bh); } // square slot, the same size
+  else if(letter === 'G'){ c.lineTo(k, bh); c.arc(0, bh, k, 0, Math.PI, false); }                          // round bump
+  else { c.lineTo(k, bh); c.arc(0, bh, k, 0, Math.PI, true); }                                             // round socket, the same circle (C)
   c.lineTo(-hw, bh); c.closePath(); c.fill();
   c.restore();
   if(bw >= 11){
