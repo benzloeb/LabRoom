@@ -396,6 +396,37 @@ body{font-size:15px}
 .cb sub{font-size:.72em}
 </style>
 <style>
+/* DNA Replication: only what this lab adds, scoped under .dr. The shared lab styles
+   (tokens, panels, sliders, tables) come from the Pendulum Lab stylesheet, added by build.py. */
+.dr{ --baseA:#2C7A4B; --baseT:#BF3F28; --baseC:#4A74A4; --baseG:#7A55A8 }
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .dr{ --baseA:#62C98C; --baseT:#F07A5E; --baseC:#82A8D8; --baseG:#B99BE3 } }
+:root[data-theme="dark"] .dr{ --baseA:#62C98C; --baseT:#F07A5E; --baseC:#82A8D8; --baseG:#B99BE3 }
+.dr .drlab{display:grid; gap:16px 20px; align-items:stretch;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  grid-template-areas:"stage stage" "transport transport" "now template"}
+.dr .a-stage{grid-area:stage} .dr .a-transport{grid-area:transport} .dr .a-now{grid-area:now} .dr .a-template{grid-area:template}
+@media (max-width:880px){ .dr .drlab{grid-template-columns:minmax(0,1fr); grid-template-areas:"stage" "transport" "now" "template"} }
+.dr .stage{aspect-ratio:auto; min-height:0; max-height:none; height:330px}
+.dr .stage canvas{cursor:default}
+.dr .a-now, .dr .a-template{display:flex; flex-direction:column; gap:12px}
+.dr .status{align-self:flex-start; font-weight:600; font-size:.9rem; padding:4px 12px; border-radius:99px; background:var(--accent-soft); color:var(--ink)}
+.dr .counts{display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:8px 16px}
+.dr .counts div{display:flex; flex-direction:column; gap:1px; min-width:0}
+.dr .counts i{font-style:normal; font-size:.72rem; color:var(--muted); text-transform:uppercase; letter-spacing:.06em}
+.dr .counts b{font-family:var(--f-mono); font-weight:600; font-variant-numeric:tabular-nums}
+.dr .seqrow{display:flex; gap:8px; align-items:center; flex-wrap:wrap}
+.dr .seqrow input{flex:1 1 220px; min-width:0; font-family:var(--f-mono); font-size:1rem; letter-spacing:.12em; text-transform:uppercase;
+  padding:7px 10px; border:1px solid var(--line); border-radius:8px; background:var(--panel); color:var(--ink)}
+.dr .pairs{display:flex; gap:18px; flex-wrap:wrap; font-size:.9rem}
+.dr .chip{display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; border-radius:5px;
+  font-family:var(--f-mono); font-weight:600; font-size:.8rem; color:var(--panel)}
+.dr .legend{display:flex; gap:18px; flex-wrap:wrap; font-size:.88rem; color:var(--muted)}
+.dr .legend span{display:inline-flex; align-items:center; gap:7px}
+.dr .legend i{display:inline-block; width:22px; height:4px; border-radius:2px}
+.dr .legend svg{flex:none}
+.dr .learn{grid-template-columns:minmax(0,1fr)}   /* just the vocabulary, full width */
+</style>
+<style>
 /* Hub: a slim site bar on every screen, then one of three views — subjects, a subject's labs, or a lab. */
 :root{ --bio:#2C7A4B; --chem:#4A74A4; --phys:var(--accent) }
 @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){ --bio:#62C98C; --chem:#82A8D8 } }
@@ -1262,6 +1293,86 @@ a:focus-visible{outline:3px solid var(--accent); outline-offset:2px; border-radi
         <button class="btn" id="cbCheck" type="button">Check</button>
       </div>
       <p class="feedback" id="cbFeedback" aria-live="polite"></p>
+    </div>
+  </section>
+</div>
+</section>
+<section class="view" id="view-dna" aria-label="DNA Replication" hidden>
+<div class="wrap dr">
+  <header class="top">
+    <h1>DNA Replication</h1>
+    <p class="lede">How does a cell make an exact copy of its DNA?</p>
+  </header>
+
+  <main class="drlab">
+    <div class="stage a-stage" id="drStageWrap">
+      <canvas id="drStage" aria-label="A strip of DNA being copied: helicase unzips the two strands, DNA polymerase adds matching bases to each, and ligase joins the pieces."></canvas>
+    </div>
+
+    <div class="transport a-transport">
+      <button class="btn primary" id="drStart" type="button">Start</button>
+      <button class="btn" id="drStep" type="button">Step</button>
+      <button class="btn" id="drSlow" type="button" aria-pressed="false">Slow motion</button>
+      <span class="status" id="drStatus">Press Start to copy the DNA</span>
+    </div>
+
+    <div class="panel a-now">
+      <span class="eyebrow">Progress</span>
+      <div class="counts">
+        <div><i>Unzipped</i><b id="drOpen">0 of 16 base pairs</b></div>
+        <div><i>Okazaki fragments</i><b id="drFrags">0 fragments</b></div>
+        <div><i>Leading strand</i><b id="drLead">0 bases added</b></div>
+        <div><i>Lagging strand</i><b id="drLag">0 bases added</b></div>
+      </div>
+      <div class="legend">
+        <span><i style="background:var(--ink)"></i>Original strand</span>
+        <span><i style="background:var(--accent)"></i>New strand</span>
+      </div>
+      <p class="note">DNA polymerase can only build a strand in the 5′ → 3′ direction. The leading strand follows the fork in one piece; the lagging strand is built backward in short Okazaki fragments that ligase joins.</p>
+    </div>
+
+    <div class="panel a-template">
+      <span class="eyebrow">Template DNA</span>
+      <label for="drSeq" class="note">Top strand, read 5′ → 3′ (4 to 20 bases: A, T, C, G)</label>
+      <div class="seqrow">
+        <input id="drSeq" type="text" maxlength="20" autocomplete="off" spellcheck="false" aria-label="Top strand sequence, 4 to 20 bases">
+        <button class="btn" id="drRandom" type="button">Random</button>
+      </div>
+      <div class="pairs">
+        <span><span class="chip" style="background:var(--baseA)">A</span> pairs with <span class="chip" style="background:var(--baseT)">T</span></span>
+        <span><span class="chip" style="background:var(--baseC)">C</span> pairs with <span class="chip" style="background:var(--baseG)">G</span></span>
+      </div>
+      <div class="legend">
+        <span><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="var(--panel)" stroke="var(--ink)" stroke-width="1.6"/></svg>Helicase</span>
+        <span><svg width="22" height="14" viewBox="0 0 22 14" aria-hidden="true"><rect x="1" y="1.5" width="20" height="11" rx="5.5" fill="var(--panel)" stroke="var(--ink)" stroke-width="1.6"/></svg>DNA polymerase</span>
+        <span><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 14.5 8 8 14.5 1.5 8z" fill="var(--panel)" stroke="var(--ink)" stroke-width="1.6"/></svg>Ligase</span>
+      </div>
+      <div class="counts">
+        <div><i>A and T in the molecule</i><b id="drAT">0 A, 0 T</b></div>
+        <div><i>C and G in the molecule</i><b id="drCG">0 C, 0 G</b></div>
+      </div>
+      <p class="feedback" id="drSeqMsg" aria-live="polite"></p>
+    </div>
+  </main>
+
+  <section class="learn" aria-label="Vocabulary">
+    <div class="panel">
+      <h2>Vocabulary</h2>
+      <div class="table-scroll">
+      <table class="vocab-table">
+        <thead><tr><th>Term</th><th>Meaning</th></tr></thead>
+        <tbody>
+          <tr><td><b>Nucleotide</b></td><td>One building block of DNA: a sugar, a phosphate and a base (A, T, C or G)</td></tr>
+          <tr><td><b>Base pair</b></td><td>Two bases joined across the strands: A with T, C with G</td></tr>
+          <tr><td><b>Helicase</b></td><td>The enzyme that unzips the double helix into two single strands</td></tr>
+          <tr><td><b>DNA polymerase</b></td><td>The enzyme that adds matching nucleotides to build a new strand, always 5′ → 3′</td></tr>
+          <tr><td><b>Leading strand</b></td><td>The new strand built continuously, following the fork</td></tr>
+          <tr><td><b>Lagging strand</b></td><td>The new strand built backward in short pieces called Okazaki fragments</td></tr>
+          <tr><td><b>Ligase</b></td><td>The enzyme that joins Okazaki fragments into one strand</td></tr>
+          <tr><td><b>Semi-conservative</b></td><td>Each new DNA molecule keeps one original strand and gets one new strand</td></tr>
+        </tbody>
+      </table>
+      </div>
     </div>
   </section>
 </div>
@@ -4325,6 +4436,310 @@ readTheme(); layout(); updateText(true);
 <script>
 (function(){
 "use strict";
+const $ = id => document.getElementById(id);
+const TAU = Math.PI*2;
+const PAIR = {A:'T', T:'A', C:'G', G:'C'};
+const FRAG = 4;                    // bases per Okazaki fragment
+const RATE = 1.4, SLOW = 0.45;     // base pairs per second
+const LEAD_LAG = 1.5;              // the leading polymerase works this many base pairs behind the fork
+const SEAL = 0.8;                  // how long ligase takes to seal a gap, in base-pair steps
+const DEFAULT_SEQ = 'ATGCCGTAGCTTACGA';
+const randSeq = n => Array.from({length:n}, () => 'ATCG'[Math.floor(Math.random()*4)]).join('');
+
+// ---------- state ----------
+// u is progress, measured in base pairs the fork has moved
+const S = { seq:DEFAULT_SEQ, u:0, state:'ready', paused:false, speed:RATE };
+let N = S.seq.length, frags = [], uSynth = 0, uEnd = 0;
+// when every piece happens, worked out once per sequence
+function schedule(){
+  N = S.seq.length; frags = [];
+  let prevEnd = 0;
+  for(let s0 = 0; s0 < N; s0 += FRAG){
+    const e = Math.min(s0 + FRAG, N), len = e - s0;
+    const start = Math.max(Math.min(e, N) + LEAD_LAG, prevEnd);   // a fragment starts once its stretch is unzipped
+    frags.push({s0, e, len, start, end:start + len});
+    prevEnd = start + len;
+  }
+  const last = frags[frags.length - 1];
+  uSynth = Math.max(N + LEAD_LAG, last.end + (frags.length > 1 ? SEAL : 0));
+  uEnd = uSynth + 1.5;                // then the two new molecules move apart
+}
+const fork = () => Math.min(S.u, N + LEAD_LAG);
+const leadHas = i => S.u > i + LEAD_LAG;
+const leadAt = i => i + LEAD_LAG;                       // when the leading base at i is added
+function lagInfo(i){                                     // which fragment covers base i, and when its base is added
+  const f = frags[Math.floor(i/FRAG)], idx = f.e - 1 - i;
+  return {f, at:f.start + idx, has:S.u > f.start + idx};
+}
+const sealed = k => k === 0 || S.u >= frags[k].end + SEAL;
+
+// ---------- canvas ----------
+const cv = $('drStage'), ctx = cv.getContext('2d');
+let W = 0, Hh = 0, dpr = 1, left = 30, cw = 40, yMid = 150, gap = 56, D = 62;
+const MONO = '"JetBrains Mono", ui-monospace, Consolas, monospace';
+const C = {};
+function readTheme(){
+  const cs = getComputedStyle(document.documentElement), ds = getComputedStyle(document.querySelector('.dr'));
+  for(const k of ['stage','grid','gridMajor','ink','muted','accent','accent-soft','line','panel']) C[k] = cs.getPropertyValue('--'+k).trim();
+  for(const b of 'ATCG') C[b] = ds.getPropertyValue('--base' + b).trim();
+  requestDraw();
+}
+function fitStageHeight(){
+  const wrap = $('drStageWrap'), w = wrap.clientWidth; if(w < 20) return;
+  const want = Math.round(Math.max(270, Math.min(340, w*0.36)));
+  if(Math.abs(wrap.clientHeight - want) > 1) wrap.style.height = want + 'px';
+}
+function layout(){
+  fitStageHeight();
+  const r = cv.getBoundingClientRect();
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  W = r.width; Hh = r.height;
+  cv.width = Math.round(W*dpr); cv.height = Math.round(Hh*dpr);
+  left = 30; cw = (W - 60)/N;
+  gap = Math.max(40, Math.min(58, Hh*0.17));
+  D = gap/2 + 34; yMid = Hh/2 + 4;
+  requestDraw();
+}
+const X = i => left + (i + 0.5)*cw;
+const smooth = s => s*s*(3 - 2*s);
+// how far apart the two original strands are at base i: 0 = still paired, 1 = fully apart
+function sepAt(i){ return smooth(Math.max(0, Math.min(1, (fork() - (i + 0.5))/1.2))); }
+const spread = () => smooth(Math.max(0, Math.min(1, (S.u - uSynth)/1.5)))*18;
+const topOld = i => yMid - gap/2 - sepAt(i)*(D + spread());
+const botOld = i => yMid + gap/2 + sepAt(i)*(D + spread());
+const topNew = i => topOld(i) + gap;
+const botNew = i => botOld(i) - gap;
+
+function rr(c, x, y, w, h, r){ c.beginPath(); if(c.roundRect) c.roundRect(x, y, w, h, r); else c.rect(x, y, w, h); }
+// one nucleotide: a coloured half-rung from its strand toward its partner, with its letter
+function base(c, x, y, dir, letter, alpha){
+  const bw = Math.max(9, Math.min(24, cw*0.6)), bh = gap/2 - 1.5;
+  c.globalAlpha = alpha; c.fillStyle = C[letter];
+  rr(c, x - bw/2, dir > 0 ? y : y - bh, bw, bh, 3); c.fill();
+  if(bw >= 11){
+    c.fillStyle = C.panel; c.font = '600 ' + (bw >= 16 ? 12 : 10) + 'px ' + MONO; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText(letter, x, y + dir*bh/2 + 1);
+  }
+  c.globalAlpha = 1;
+}
+function text(c, s, x, y, color, align, size){
+  c.font = '600 ' + (size || 11) + 'px ' + MONO; c.textAlign = align || 'center'; c.textBaseline = 'middle';
+  c.lineJoin = 'round'; c.strokeStyle = C.stage; c.lineWidth = 4; c.strokeText(s, x, y);
+  c.fillStyle = color; c.fillText(s, x, y);
+}
+// an enzyme: a soft blob, with its name beside it (to the left, or to the right near the left edge)
+// shapes match the key in the Progress panel: helicase a ring, polymerase a pill, ligase a diamond.
+// Names are drawn only on wide stages; on a phone the key does that job.
+function enzyme(c, x, y, w, h, name, ly, alpha, beside, diamond){
+  c.globalAlpha = alpha;
+  c.fillStyle = C.panel; c.strokeStyle = C.ink; c.lineWidth = 2;
+  if(diamond){ c.beginPath(); c.moveTo(x, y - h/2); c.lineTo(x + w/2, y); c.lineTo(x, y + h/2); c.lineTo(x - w/2, y); c.closePath(); }
+  else rr(c, x - w/2, y - h/2, w, h, h/2);
+  c.fill(); c.stroke();
+  if(W < 640){ c.globalAlpha = 1; return; }
+  if(beside){
+    c.font = '600 11px ' + MONO; const tw = c.measureText(name).width;
+    if(x - w/2 - 6 - tw > 4) text(c, name, x - w/2 - 6, ly, C.ink, 'right', 11);
+    else text(c, name, x + w/2 + 6, ly, C.ink, 'left', 11);
+  } else text(c, name, x, ly, C.ink, 'center', 11);
+  c.globalAlpha = 1;
+}
+// a strand's backbone, through the bases it has so far; joined(i) says whether base i links to base i-1
+// (on the lagging strand, two fragments link only once ligase has sealed the gap between them)
+function backbone(c, ys, has, color, joined){
+  c.strokeStyle = color; c.lineWidth = 3.5; c.lineCap = 'round';
+  c.beginPath();
+  for(let i = 0; i < N; i++){
+    if(!has(i)) continue;
+    const linkL = i > 0 && has(i - 1) && joined(i), linkR = i < N - 1 && has(i + 1) && joined(i + 1);
+    if(i === 0){ c.moveTo(left, ys(0)); c.lineTo(X(0), ys(0)); }
+    else if(!linkL){ c.moveTo(X(i) - cw*0.3, ys(i)); c.lineTo(X(i), ys(i)); }
+    if(linkR){ c.moveTo(X(i), ys(i)); c.lineTo(X(i + 1), ys(i + 1)); }
+    else if(i === N - 1){ c.moveTo(X(i), ys(i)); c.lineTo(left + N*cw, ys(i)); }
+    else { c.moveTo(X(i), ys(i)); c.lineTo(X(i) + cw*0.3, ys(i)); }
+  }
+  c.stroke();
+}
+function draw(){
+  if(W < 40 || Hh < 40) return;
+  const c = ctx; c.setTransform(dpr,0,0,dpr,0,0);
+  c.fillStyle = C.stage; c.fillRect(0, 0, W, Hh);
+  const u = S.u, appear = at => Math.max(0, Math.min(1, (u - at)/0.35));
+  // original strands (dark), then the new ones (amber)
+  backbone(c, topOld, () => true, C.ink, () => true);
+  backbone(c, botOld, () => true, C.ink, () => true);
+  backbone(c, botNew, leadHas, C.accent, () => true);
+  backbone(c, topNew, i => lagInfo(i).has, C.accent, i => i % FRAG !== 0 || sealed(i/FRAG));
+  // bases: originals always; new ones slide in from just outside their strand as they are added
+  for(let i = 0; i < N; i++){
+    const b = S.seq[i], p = PAIR[b];
+    base(c, X(i), topOld(i), 1, b, 1);
+    base(c, X(i), botOld(i), -1, p, 1);
+    if(leadHas(i)){ const a = appear(leadAt(i)); base(c, X(i), botNew(i) + (1 - a)*12, 1, b, a); }
+    const L = lagInfo(i);
+    if(L.has){ const a = appear(L.at); base(c, X(i), topNew(i) - (1 - a)*12, -1, p, a); }
+  }
+  // strand ends: 5′ and 3′
+  const lx = left - 14, rx = left + N*cw + 14;
+  text(c, '5′', lx, topOld(0), C.muted); text(c, '3′', rx, topOld(N - 1), C.muted);
+  text(c, '3′', lx, botOld(0), C.muted); text(c, '5′', rx, botOld(N - 1), C.muted);
+  if(lagInfo(0).has && sepAt(0) > 0.9) text(c, '3′', lx, topNew(0), C.accent);
+  if(lagInfo(N - 1).has) text(c, '5′', rx, topNew(N - 1), C.accent);
+  if(leadHas(0) && sepAt(0) > 0.9) text(c, '5′', lx, botNew(0), C.accent);
+  if(leadHas(N - 1)) text(c, '3′', rx, botNew(N - 1), C.accent);
+  // strand names, once there is room between the two new molecules
+  if(W >= 640 && sepAt(0) > 0.9 && S.u < uSynth + 0.5){
+    if(lagInfo(0).has) text(c, 'lagging strand', left + 2, topNew(0) + 14, C.muted, 'left', 10);
+    if(leadHas(0)) text(c, 'leading strand', left + 2, botNew(0) - 14, C.muted, 'left', 10);
+  }
+  // enzymes
+  const f = fork(), fx = left + f*cw;
+  const hAlpha = f <= N ? 1 : Math.max(0, (N + LEAD_LAG - f)/LEAD_LAG);
+  if(hAlpha > 0.02) enzyme(c, Math.min(fx, left + N*cw + 10), yMid, 30, 30, 'Helicase', yMid - gap/2 - D - 16, hAlpha);
+  if(S.state !== 'ready'){
+    const lead = Math.min(N, S.u - LEAD_LAG);
+    const POL = 'DNA polymerase';
+    if(lead > 0 && lead < N){ const y = botNew(Math.max(0, Math.floor(lead) - 1)); enzyme(c, left + lead*cw, y, 34, 20, POL, y - 17, 1, true); }
+    for(let k = 0; k < frags.length; k++){
+      const fr = frags[k], p = S.u - fr.start;
+      if(p > 0 && p < fr.len){ const x = left + (fr.e - p)*cw, i = Math.max(fr.s0, Math.min(fr.e - 1, Math.floor(fr.e - p))); enzyme(c, x, topNew(i), 34, 20, POL, topNew(i) + 17, 1, true); }
+      if(k > 0 && S.u >= fr.end && S.u < fr.end + SEAL){
+        const a = Math.min(1, (S.u - fr.end)/0.2, (fr.end + SEAL - S.u)/0.2);
+        enzyme(c, left + fr.s0*cw, topNew(fr.s0), 20, 20, 'Ligase', topNew(fr.s0) + 17, a, true, true);
+      }
+    }
+  }
+  // the end: two identical molecules
+  if(S.u >= uSynth + 0.8){
+    const a = Math.min(1, (S.u - uSynth - 0.8)/0.6);
+    c.globalAlpha = a;
+    text(c, 'Copy 1: one original strand + one new strand', W/2, topOld(0) - 16, C.ink, 'center', 11);
+    text(c, 'Copy 2: one new strand + one original strand', W/2, botOld(0) + 16, C.ink, 'center', 11);
+    c.globalAlpha = 1;
+  }
+}
+
+// ---------- loop ----------
+let looping = false, lastNow = 0;
+function requestDraw(){ if(!looping){ looping = true; lastNow = performance.now(); requestAnimationFrame(frame); } }
+function frame(now){
+  if(!cv.offsetParent){ looping = false; return; }
+  const dt = Math.min((now - lastNow)/1000, 0.05); lastNow = now;
+  const moving = S.state === 'running' && !S.paused;
+  if(moving){ S.u += dt*S.speed; if(S.u >= uEnd){ S.u = uEnd; S.state = 'done'; syncPause(); } }
+  // keep drawing briefly after a step so new bases finish sliding in
+  const settling = performance.now() < settleUntil;
+  draw(); updateText();
+  if((S.state === 'running' && !S.paused) || settling) requestAnimationFrame(frame); else looping = false;
+}
+let settleUntil = 0;
+
+// ---------- readouts ----------
+const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+function statusText(){
+  if(S.state === 'ready') return 'Press Start to copy the DNA';
+  if(S.state === 'done') return 'Done: two identical copies of the DNA';
+  for(let k = 1; k < frags.length; k++) if(S.u >= frags[k].end && S.u < frags[k].end + SEAL) return 'Ligase joins two Okazaki fragments';
+  if(S.u < LEAD_LAG) return 'Helicase unzips the double helix';
+  if(S.u >= uSynth) return 'The two copies move apart';
+  return 'DNA polymerase adds matching bases';
+}
+function updateText(){
+  let open = 0, lead = 0, lag = 0, made = 0;
+  for(let i = 0; i < N; i++){ if(sepAt(i) > 0.5) open++; if(leadHas(i)) lead++; if(lagInfo(i).has) lag++; }
+  frags.forEach(f => { if(S.u > f.start) made++; });
+  $('drOpen').textContent = open + ' of ' + plural(N, 'base pair');
+  $('drLead').textContent = plural(lead, 'base') + ' added';
+  $('drLag').textContent = plural(lag, 'base') + ' added';
+  $('drFrags').textContent = plural(made, 'fragment');
+  $('drStatus').textContent = (S.paused && S.state === 'running' ? 'Paused · ' : '') + statusText();
+}
+function updateCounts(){
+  const n = b => [...S.seq].filter(x => x === b).length;
+  const A = n('A') + n('T'), Cn = n('C') + n('G');    // both strands together
+  $('drAT').textContent = A + ' A, ' + A + ' T';
+  $('drCG').textContent = Cn + ' C, ' + Cn + ' G';
+}
+
+// ---------- controls ----------
+const pauseBtn = $('drStart');
+// one button: start, pause or resume while it runs, and start again once it is done
+function syncPause(){
+  const running = S.state === 'running';
+  pauseBtn.textContent = running ? (S.paused ? 'Resume' : 'Pause') : S.state === 'ready' ? 'Start' : 'Restart';
+  pauseBtn.setAttribute('aria-pressed', String(running && S.paused));
+  $('drStep').disabled = S.state === 'done';
+}
+function start(){ S.u = 0; S.paused = false; S.state = 'running'; syncPause(); updateText(); requestDraw(); }
+function togglePause(){ S.paused = !S.paused; syncPause(); updateText(); requestDraw(); }
+pauseBtn.addEventListener('click', () => { if(S.state === 'running') togglePause(); else start(); });
+// Step: pause and move the fork on by one base pair
+$('drStep').addEventListener('click', () => {
+  if(S.state === 'done') return;
+  if(S.state === 'ready'){ S.state = 'running'; S.u = 0; }
+  S.paused = true;
+  S.u = Math.min(uEnd, Math.floor(S.u + 1e-6) + 1);
+  if(S.u >= uEnd){ S.state = 'done'; }
+  settleUntil = performance.now() + 450;
+  syncPause(); updateText(); requestDraw();
+});
+const slow = $('drSlow');
+slow.addEventListener('click', () => {
+  const on = slow.getAttribute('aria-pressed') !== 'true';
+  slow.setAttribute('aria-pressed', String(on)); S.speed = on ? SLOW : RATE; saveState();
+});
+function reset(){ S.state = 'ready'; S.u = 0; S.paused = false; schedule(); layout(); syncPause(); updateText(); updateCounts(); }
+
+// template sequence: letters other than A, T, C, G are dropped
+const seqIn = $('drSeq'), seqMsg = $('drSeqMsg');
+function setSeq(raw){
+  const clean = String(raw).toUpperCase().replace(/[^ATCG]/g, '').slice(0, 20);
+  seqMsg.className = 'feedback';
+  if(clean.length < 4){ seqMsg.className = 'feedback bad'; seqMsg.textContent = 'Use 4 to 20 bases, made of A, T, C and G.'; seqIn.value = S.seq; return; }
+  seqMsg.textContent = clean.length !== String(raw).replace(/\s/g, '').length ? 'Only A, T, C and G are used, so other letters were left out.' : '';
+  S.seq = clean; seqIn.value = clean; reset(); saveState();
+}
+seqIn.addEventListener('change', () => setSeq(seqIn.value));
+seqIn.addEventListener('keydown', e => { if(e.key === 'Enter') setSeq(seqIn.value); });
+$('drRandom').addEventListener('click', () => setSeq(randSeq(16)));
+
+// ---------- remember settings across a refresh (this browser only) ----------
+let booted = false;
+const STORE_KEY = 'dna-replication-v1';
+function saveState(){
+  if(!booted) return;
+  try{ localStorage.setItem(STORE_KEY, JSON.stringify({seq:S.seq, slow:S.speed !== RATE})); }catch(e){}
+}
+function loadState(){
+  let d = null;
+  try{ d = JSON.parse(localStorage.getItem(STORE_KEY)); }catch(e){}
+  if(!d || typeof d !== 'object') return;
+  if(typeof d.seq === 'string' && /^[ATCG]{4,20}$/.test(d.seq)) S.seq = d.seq;
+  if(d.slow){ slow.setAttribute('aria-pressed', 'true'); S.speed = SLOW; }
+}
+
+// ---------- keyboard ----------
+document.addEventListener('keydown', e => {
+  if(e.code === 'Space' && cv.offsetParent && !/INPUT|SELECT|BUTTON|TEXTAREA|SUMMARY|A/.test(document.activeElement.tagName)){
+    e.preventDefault(); pauseBtn.click();
+  }
+});
+
+// ---------- boot ----------
+loadState();
+seqIn.value = S.seq;
+schedule(); syncPause(); updateCounts();
+booted = true;
+new ResizeObserver(layout).observe($('drStageWrap'));
+const mq = matchMedia('(prefers-color-scheme: dark)');
+mq.addEventListener ? mq.addEventListener('change', readTheme) : mq.addListener(readTheme);
+new MutationObserver(readTheme).observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
+readTheme(); layout(); updateText();
+})();
+</script>
+<script>
+(function(){
+"use strict";
 // Add a lab here and give it a <section id="view-{id}"> above.
 // Labs are listed in the order they are usually taught (physics: AP Physics 1 unit order).
 // Search looks at each lab's name and tags. Give each lab at most 5 tags: the main physics
@@ -4356,6 +4771,10 @@ const LABS = [
     blurb:'Find out what changes how long a pendulum takes to swing.',
     tags:['period', 'oscillation', 'gravity', 'energy', 'friction'],
     icon:'<svg width="28" height="28" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 5h16"/><path d="M16 5l6 17"/><circle cx="22.5" cy="24" r="4" fill="currentColor" fill-opacity=".25"/></svg>' },
+  { id:'dna', subject:'biology', name:'DNA Replication',
+    blurb:'Watch enzymes unzip DNA and copy both strands.',
+    tags:['base pairing', 'helicase', 'polymerase', 'Okazaki fragments', 'semi-conservative'],
+    icon:'<svg width="28" height="28" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M30 13H17L4 5M30 19H17L4 27"/><path d="M21 13v6M26 13v6M12 9.9l-1.6 2.6M8 7.4l-1.6 2.6M12 22.1l-1.6-2.6M8 24.6l-1.6-2.6" stroke-width="1.6"/></svg>' },
   { id:'orbitals', subject:'chemistry', name:'Electron Orbitals',
     blurb:'Fill an atom with electrons and see the shapes of their orbitals.',
     tags:['configuration', 'energy levels', 'shells', 'valence', 'atomic number'],
