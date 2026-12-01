@@ -3906,7 +3906,7 @@ function solve(){
 // ---------- geometry (metres, y up, floor at y = 0; the scene is 4.2 m by 2.4 m) ----------
 const SW = 4.2, SH = 2.4;
 const VTOP = 3.6;            // vertical pull: a tall shaft, so the blocks can travel about 2 m (Atwood and the table are tall too)
-const side = m => 0.08 + 0.14*Math.cbrt(m);
+const side = m => 0.17 + 0.07*Math.cbrt(m);       // 0.5 kg: 0.23 m, 30 kg: 0.39 m
 const size2 = () => S.mystery ? 0.3 : side(M2());
 function geom(s){
   const w1 = side(S.m1), w2 = size2(), g = {blocks:[], strings:[], pulleys:[], table:null, floor:0};
@@ -3985,7 +3985,7 @@ function layout(){
   fitView(); requestDraw();
 }
 // each setup is framed on its own, with room under the floor for the gravity arrows
-const VIEW = {atwood:[1.2, 3.0, -0.75, 4.3], modified:[0.1, 3.75, -0.75, 4.45], horizontal:[0.05, 4.15, -0.35, 1.35], vertical:[0.95, 3.25, -0.45, 4.3]};
+const VIEW = {atwood:[1.2, 3.0, -0.85, 4.3], modified:[0.1, 3.75, -0.85, 4.5], horizontal:[0.05, 4.15, -0.45, 1.5], vertical:[0.9, 3.3, -0.5, 4.35]};
 function fitView(){
   const [x0, x1, y0, y1] = VIEW[S.setup];
   ppm = Math.min((W - 16)/(x1 - x0), (Hh - 8)/(y1 - y0));
@@ -4059,7 +4059,9 @@ function draw(){
   // free-body arrows from each block's centre; one scale for every force on screen
   const all = sol.b1.concat(S.mystery ? [] : sol.b2);
   const maxF = Math.max(1, ...all.map(f => Math.hypot(f.x, f.y)));
-  const k = 0.5*ppm/maxF;
+  // the biggest force on screen is 0.6 m long; the rest grow with force^0.6, so a light block's arrows
+  // stay readable next to a heavy block's while a bigger force always has the longer arrow
+  const LMAX = 0.6*ppm, arrowLen = F => Math.max(22, LMAX*Math.pow(F/maxF, 0.6));
   [sol.b1, sol.b2].forEach((forces, i) => {
     if(i === 1 && S.mystery) return;
     const b = g.blocks[i];
@@ -4079,7 +4081,7 @@ function draw(){
     for(const key in groups){
       const fs = groups[key];
       fs.forEach((f, j) => {
-        const len = Math.max(8, Math.hypot(f.x, f.y)*k), ux = f.x/Math.hypot(f.x, f.y), uy = -f.y/Math.hypot(f.x, f.y);
+        const len = arrowLen(Math.hypot(f.x, f.y)), ux = f.x/Math.hypot(f.x, f.y), uy = -f.y/Math.hypot(f.x, f.y);
         // each arrow starts at the block's edge, so the block and its label stay visible
         const off = (j - (fs.length - 1)/2)*12, px = -uy*off + ux*half, py = ux*off + uy*half;
         const col = C[FCOL[f.k]];
