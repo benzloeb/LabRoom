@@ -1326,7 +1326,7 @@ a:focus-visible{outline:3px solid var(--accent); outline-offset:2px; border-radi
         <div><i>Leading strand</i><b id="drLead">0 bases added</b></div>
         <div><i>Lagging strand</i><b id="drLag">0 bases added</b></div>
       </div>
-      <p class="note">DNA polymerase can only build a strand in the 5′ → 3′ direction. The leading strand follows the fork in one piece; the lagging strand is built backward in short Okazaki fragments that ligase joins.</p>
+      <p class="note">DNA polymerase only builds 5′ → 3′, so the lagging strand is made backward in short Okazaki fragments that ligase joins.</p>
     </div>
 
     <div class="panel a-template">
@@ -1338,11 +1338,6 @@ a:focus-visible{outline:3px solid var(--accent); outline-offset:2px; border-radi
       <div class="pairs">
         <span class="pair"><svg width="54" height="22" viewBox="0 0 54 22" aria-hidden="true"><path d="M1 2H24v4h5v10h-5v4H1z" style="fill:var(--baseA)"/><path d="M53 2H24v4h5v10h-5v4H53z" style="fill:var(--baseT)"/><text x="11" y="15" text-anchor="middle" style="fill:var(--panel); font:600 12px var(--f-mono)">A</text><text x="41" y="15" text-anchor="middle" style="fill:var(--panel); font:600 12px var(--f-mono)">T</text></svg>A pairs with T</span>
         <span class="pair"><svg width="54" height="22" viewBox="0 0 54 22" aria-hidden="true"><path d="M1 2H24v4a5 5 0 0 1 0 10v4H1z" style="fill:var(--baseG)"/><path d="M53 2H24v4a5 5 0 0 1 0 10v4H53z" style="fill:var(--baseC)"/><text x="11" y="15" text-anchor="middle" style="fill:var(--panel); font:600 12px var(--f-mono)">G</text><text x="41" y="15" text-anchor="middle" style="fill:var(--panel); font:600 12px var(--f-mono)">C</text></svg>G pairs with C</span>
-      </div>
-      <div class="legend">
-        <span><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" style="fill:var(--panel)" stroke="var(--ink)" stroke-width="1.6"/></svg>Helicase</span>
-        <span><svg width="22" height="14" viewBox="0 0 22 14" aria-hidden="true"><rect x="1" y="1.5" width="20" height="11" rx="5.5" style="fill:var(--panel)" stroke="var(--ink)" stroke-width="1.6"/></svg>DNA polymerase</span>
-        <span><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 14.5 8 8 14.5 1.5 8z" style="fill:var(--panel)" stroke="var(--ink)" stroke-width="1.6"/></svg>Ligase</span>
       </div>
       <div class="legend">
         <span><i style="background:var(--ink)"></i>Original strand</span>
@@ -4554,14 +4549,16 @@ function place(c, s, spots, color, size, required, alpha){
   if(required){ const [x, y, align] = spots[0]; taken.push(boxOf(c, s, x, y, align, size)); c.globalAlpha = alpha == null ? 1 : alpha; text(c, s, x, y, color, align, size); c.globalAlpha = 1; }
   return false;
 }
-// an enzyme: a soft shape matching the key (helicase a ring, polymerase a pill, ligase a diamond).
-// It counts as taken space, so no label is drawn over it.
-function enzyme(c, x, y, w, h, alpha, diamond){
+// an enzyme: a small pill with its name inside, so the name always sits on the enzyme itself.
+// It counts as taken space, so no other label is drawn over it.
+const BODY = '"Inter", "Segoe UI", system-ui, sans-serif';
+function enzyme(c, x, y, name, alpha){
+  c.font = '600 10.5px ' + BODY; const w = c.measureText(name).width + 14, h = 18;
+  x = Math.max(w/2 + 2, Math.min(W - w/2 - 2, x));
   c.globalAlpha = alpha;
-  c.fillStyle = C.panel; c.strokeStyle = C.ink; c.lineWidth = 2;
-  if(diamond){ c.beginPath(); c.moveTo(x, y - h/2); c.lineTo(x + w/2, y); c.lineTo(x, y + h/2); c.lineTo(x - w/2, y); c.closePath(); }
-  else rr(c, x - w/2, y - h/2, w, h, h/2);
-  c.fill(); c.stroke();
+  c.fillStyle = C.panel; c.strokeStyle = C.ink; c.lineWidth = 1.5;
+  rr(c, x - w/2, y - h/2, w, h, h/2); c.fill(); c.stroke();
+  c.fillStyle = C.ink; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(name, x, y + 0.5);
   c.globalAlpha = 1;
   taken.push({x0:x - w/2 - 2, x1:x + w/2 + 2, y0:y - h/2 - 2, y1:y + h/2 + 2});
 }
@@ -4601,23 +4598,25 @@ function draw(){
     if(L.has){ const a = appear(L.at); base(c, X(i), topNew(i) - (1 - a)*12, -1, p, a); }
   }
   taken = [];
-  // enzymes first, so labels keep clear of them
-  const named = [];            // [name, x, y, w, h, alpha, side] for each enzyme on screen
+  // enzymes first, so labels keep clear of them. They work in the gap between the two new copies, in three rows:
+  // lagging-strand polymerase and ligase just under the top copy's new strand, helicase in the middle at the fork,
+  // leading-strand polymerase just above the bottom copy's new strand
+  const POL = W < 640 ? 'Polymerase' : 'DNA polymerase';
   const f = fork(), fx = left + f*cw;
   const hAlpha = f <= N ? 1 : Math.max(0, (N + LEAD_LAG - f)/LEAD_LAG);
-  if(hAlpha > 0.02){ const x = Math.min(fx, left + N*cw + 10); enzyme(c, x, yMid, 30, 30, hAlpha); named.push(['Helicase', x, yMid, 30, 30, hAlpha, 0]); }
+  if(hAlpha > 0.02){ c.font = '600 10.5px ' + BODY; const hw = (c.measureText('Helicase').width + 14)/2; enzyme(c, fx - hw + 6, yMid, 'Helicase', hAlpha); }
   if(S.state !== 'ready'){
     const lead = Math.min(N, S.u - LEAD_LAG);
-    if(lead > 0 && lead < N){ const x = left + lead*cw, y = botNew(Math.max(0, Math.floor(lead) - 1)); enzyme(c, x, y, 34, 20, 1); named.push(['DNA polymerase', x, y, 34, 20, 1, -1]); }
+    if(lead > 0 && lead < N){ const i = Math.max(0, Math.floor(lead) - 1); enzyme(c, left + lead*cw, botNew(i) - 11, POL, 1); }
     for(let k = 0; k < frags.length; k++){
       const fr = frags[k], p = S.u - fr.start;
       if(p > 0 && p < fr.len){
-        const x = left + (fr.e - p)*cw, i = Math.max(fr.s0, Math.min(fr.e - 1, Math.floor(fr.e - p)));
-        enzyme(c, x, topNew(i), 34, 20, 1); named.push(['DNA polymerase', x, topNew(i), 34, 20, 1, 1]);
+        const i = Math.max(fr.s0, Math.min(fr.e - 1, Math.floor(fr.e - p)));
+        enzyme(c, left + (fr.e - p)*cw, topNew(i) + 11, POL, 1);
       }
       if(k > 0 && S.u >= fr.end && S.u < fr.end + SEAL){
-        const a = Math.min(1, (S.u - fr.end)/0.2, (fr.end + SEAL - S.u)/0.2), x = left + fr.s0*cw;
-        enzyme(c, x, topNew(fr.s0), 20, 20, a, true); named.push(['Ligase', x, topNew(fr.s0), 20, 20, a, 1]);
+        const a = Math.min(1, (S.u - fr.end)/0.2, (fr.end + SEAL - S.u)/0.2);
+        enzyme(c, left + fr.s0*cw, topNew(fr.s0) + 11, 'Ligase', a);
       }
     }
   }
@@ -4635,16 +4634,7 @@ function draw(){
   if(lagInfo(N - 1).has) place(c, '5′', [[rx, topNew(N - 1)]], C.accent, 11, true);
   if(leadHas(0) && sepAt(0) > 0.9) place(c, '5′', [[lx, botNew(0)]], C.accent, 11, true);
   if(leadHas(N - 1)) place(c, '3′', [[rx, botNew(N - 1)]], C.accent, 11, true);
-  // enzyme names: only where the stage is wide enough (on a phone the key names the shapes)
   if(W >= 640){
-    for(const [name, x, y, w, h, a, side] of named){
-      if(side === 0){   // helicase: above the molecule, else beside it, else below
-        place(c, name, [[x, yMid - gap/2 - D - 16, 'center'], [x + w/2 + 8, yMid - gap/2 - 12, 'left'], [x, yMid + gap/2 + D + 16, 'center']], C.ink, 11, false, a);
-      } else {          // polymerase and ligase sit on a new strand; their names go in the gap between the copies
-        const dy = side*17;
-        place(c, name, [[x - w/2 - 6, y + dy, 'right'], [x + w/2 + 6, y + dy, 'left'], [x - w/2 - 6, y + 2*dy, 'right'], [x + w/2 + 6, y + 2*dy, 'left']], C.ink, 11, false, a);
-      }
-    }
     // strand names, if there is room
     if(sepAt(0) > 0.9 && S.u < uSynth + 0.5){
       if(lagInfo(0).has) place(c, 'lagging strand', [[left + 2, topNew(0) + 15, 'left']], C.muted, 10, false);
