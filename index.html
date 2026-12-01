@@ -1311,7 +1311,8 @@ a:focus-visible{outline:3px solid var(--accent); outline-offset:2px; border-radi
 
     <div class="transport a-transport">
       <button class="btn primary" id="drStart" type="button">Start</button>
-      <button class="btn" id="drStep" type="button">Step</button>
+      <button class="btn" id="drBack" type="button" disabled>◀ Step back</button>
+      <button class="btn" id="drStep" type="button">Step forward ▶</button>
       <button class="btn" id="drSlow" type="button" aria-pressed="false">Slow motion</button>
       <span class="status" id="drStatus">Press Start to copy the DNA</span>
     </div>
@@ -1324,10 +1325,6 @@ a:focus-visible{outline:3px solid var(--accent); outline-offset:2px; border-radi
         <div><i>Leading strand</i><b id="drLead">0 bases added</b></div>
         <div><i>Lagging strand</i><b id="drLag">0 bases added</b></div>
       </div>
-      <div class="legend">
-        <span><i style="background:var(--ink)"></i>Original strand</span>
-        <span><i style="background:var(--accent)"></i>New strand</span>
-      </div>
       <p class="note">DNA polymerase can only build a strand in the 5′ → 3′ direction. The leading strand follows the fork in one piece; the lagging strand is built backward in short Okazaki fragments that ligase joins.</p>
     </div>
 
@@ -1336,7 +1333,6 @@ a:focus-visible{outline:3px solid var(--accent); outline-offset:2px; border-radi
       <label for="drSeq" class="note">Top strand, read 5′ → 3′ (4 to 20 bases: A, T, C, G)</label>
       <div class="seqrow">
         <input id="drSeq" type="text" maxlength="20" autocomplete="off" spellcheck="false" aria-label="Top strand sequence, 4 to 20 bases">
-        <button class="btn" id="drRandom" type="button">Random</button>
       </div>
       <div class="pairs">
         <span><span class="chip" style="background:var(--baseA)">A</span> pairs with <span class="chip" style="background:var(--baseT)">T</span></span>
@@ -1347,9 +1343,9 @@ a:focus-visible{outline:3px solid var(--accent); outline-offset:2px; border-radi
         <span><svg width="22" height="14" viewBox="0 0 22 14" aria-hidden="true"><rect x="1" y="1.5" width="20" height="11" rx="5.5" fill="var(--panel)" stroke="var(--ink)" stroke-width="1.6"/></svg>DNA polymerase</span>
         <span><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 14.5 8 8 14.5 1.5 8z" fill="var(--panel)" stroke="var(--ink)" stroke-width="1.6"/></svg>Ligase</span>
       </div>
-      <div class="counts">
-        <div><i>A and T in the molecule</i><b id="drAT">0 A, 0 T</b></div>
-        <div><i>C and G in the molecule</i><b id="drCG">0 C, 0 G</b></div>
+      <div class="legend">
+        <span><i style="background:var(--ink)"></i>Original strand</span>
+        <span><i style="background:var(--accent)"></i>New strand</span>
       </div>
       <p class="feedback" id="drSeqMsg" aria-live="polite"></p>
     </div>
@@ -4444,7 +4440,6 @@ const RATE = 1.4, SLOW = 0.45;     // base pairs per second
 const LEAD_LAG = 1.5;              // the leading polymerase works this many base pairs behind the fork
 const SEAL = 0.8;                  // how long ligase takes to seal a gap, in base-pair steps
 const DEFAULT_SEQ = 'ATGCCGTAGCTTACGA';
-const randSeq = n => Array.from({length:n}, () => 'ATCG'[Math.floor(Math.random()*4)]).join('');
 
 // ---------- state ----------
 // u is progress, measured in base pairs the fork has moved
@@ -4527,22 +4522,36 @@ function text(c, s, x, y, color, align, size){
   c.lineJoin = 'round'; c.strokeStyle = C.stage; c.lineWidth = 4; c.strokeText(s, x, y);
   c.fillStyle = color; c.fillText(s, x, y);
 }
-// an enzyme: a soft blob, with its name beside it (to the left, or to the right near the left edge)
-// shapes match the key in the Progress panel: helicase a ring, polymerase a pill, ligase a diamond.
-// Names are drawn only on wide stages; on a phone the key does that job.
-function enzyme(c, x, y, w, h, name, ly, alpha, beside, diamond){
+// Labels never overlap each other or an enzyme. Each label lists the spots it may go, best first;
+// it takes the first free one. Required labels go in even if every spot is taken; optional ones are skipped.
+let taken = [];
+function boxOf(c, s, x, y, align, size){
+  c.font = '600 ' + size + 'px ' + MONO; const w = c.measureText(s).width;
+  const x0 = align === 'left' ? x : align === 'right' ? x - w : x - w/2;
+  return {x0:x0 - 3, x1:x0 + w + 3, y0:y - size/2 - 3, y1:y + size/2 + 3};
+}
+const hits = (a, b) => !(a.x1 <= b.x0 || a.x0 >= b.x1 || a.y1 <= b.y0 || a.y0 >= b.y1);
+function place(c, s, spots, color, size, required, alpha){
+  size = size || 11;
+  for(const [x, y, align] of spots){
+    const bx = boxOf(c, s, x, y, align, size);
+    if(bx.x0 < 0 || bx.x1 > W || bx.y0 < 0 || bx.y1 > Hh || taken.some(t => hits(t, bx))) continue;
+    taken.push(bx); c.globalAlpha = alpha == null ? 1 : alpha; text(c, s, x, y, color, align, size); c.globalAlpha = 1;
+    return true;
+  }
+  if(required){ const [x, y, align] = spots[0]; taken.push(boxOf(c, s, x, y, align, size)); c.globalAlpha = alpha == null ? 1 : alpha; text(c, s, x, y, color, align, size); c.globalAlpha = 1; }
+  return false;
+}
+// an enzyme: a soft shape matching the key (helicase a ring, polymerase a pill, ligase a diamond).
+// It counts as taken space, so no label is drawn over it.
+function enzyme(c, x, y, w, h, alpha, diamond){
   c.globalAlpha = alpha;
   c.fillStyle = C.panel; c.strokeStyle = C.ink; c.lineWidth = 2;
   if(diamond){ c.beginPath(); c.moveTo(x, y - h/2); c.lineTo(x + w/2, y); c.lineTo(x, y + h/2); c.lineTo(x - w/2, y); c.closePath(); }
   else rr(c, x - w/2, y - h/2, w, h, h/2);
   c.fill(); c.stroke();
-  if(W < 640){ c.globalAlpha = 1; return; }
-  if(beside){
-    c.font = '600 11px ' + MONO; const tw = c.measureText(name).width;
-    if(x - w/2 - 6 - tw > 4) text(c, name, x - w/2 - 6, ly, C.ink, 'right', 11);
-    else text(c, name, x + w/2 + 6, ly, C.ink, 'left', 11);
-  } else text(c, name, x, ly, C.ink, 'center', 11);
   c.globalAlpha = 1;
+  taken.push({x0:x - w/2 - 2, x1:x + w/2 + 2, y0:y - h/2 - 2, y1:y + h/2 + 2});
 }
 // a strand's backbone, through the bases it has so far; joined(i) says whether base i links to base i-1
 // (on the lagging strand, two fragments link only once ligase has sealed the gap between them)
@@ -4579,43 +4588,56 @@ function draw(){
     const L = lagInfo(i);
     if(L.has){ const a = appear(L.at); base(c, X(i), topNew(i) - (1 - a)*12, -1, p, a); }
   }
-  // strand ends: 5′ and 3′
-  const lx = left - 14, rx = left + N*cw + 14;
-  text(c, '5′', lx, topOld(0), C.muted); text(c, '3′', rx, topOld(N - 1), C.muted);
-  text(c, '3′', lx, botOld(0), C.muted); text(c, '5′', rx, botOld(N - 1), C.muted);
-  if(lagInfo(0).has && sepAt(0) > 0.9) text(c, '3′', lx, topNew(0), C.accent);
-  if(lagInfo(N - 1).has) text(c, '5′', rx, topNew(N - 1), C.accent);
-  if(leadHas(0) && sepAt(0) > 0.9) text(c, '5′', lx, botNew(0), C.accent);
-  if(leadHas(N - 1)) text(c, '3′', rx, botNew(N - 1), C.accent);
-  // strand names, once there is room between the two new molecules
-  if(W >= 640 && sepAt(0) > 0.9 && S.u < uSynth + 0.5){
-    if(lagInfo(0).has) text(c, 'lagging strand', left + 2, topNew(0) + 14, C.muted, 'left', 10);
-    if(leadHas(0)) text(c, 'leading strand', left + 2, botNew(0) - 14, C.muted, 'left', 10);
-  }
-  // enzymes
+  taken = [];
+  // enzymes first, so labels keep clear of them
+  const named = [];            // [name, x, y, w, h, alpha, side] for each enzyme on screen
   const f = fork(), fx = left + f*cw;
   const hAlpha = f <= N ? 1 : Math.max(0, (N + LEAD_LAG - f)/LEAD_LAG);
-  if(hAlpha > 0.02) enzyme(c, Math.min(fx, left + N*cw + 10), yMid, 30, 30, 'Helicase', yMid - gap/2 - D - 16, hAlpha);
+  if(hAlpha > 0.02){ const x = Math.min(fx, left + N*cw + 10); enzyme(c, x, yMid, 30, 30, hAlpha); named.push(['Helicase', x, yMid, 30, 30, hAlpha, 0]); }
   if(S.state !== 'ready'){
     const lead = Math.min(N, S.u - LEAD_LAG);
-    const POL = 'DNA polymerase';
-    if(lead > 0 && lead < N){ const y = botNew(Math.max(0, Math.floor(lead) - 1)); enzyme(c, left + lead*cw, y, 34, 20, POL, y - 17, 1, true); }
+    if(lead > 0 && lead < N){ const x = left + lead*cw, y = botNew(Math.max(0, Math.floor(lead) - 1)); enzyme(c, x, y, 34, 20, 1); named.push(['DNA polymerase', x, y, 34, 20, 1, -1]); }
     for(let k = 0; k < frags.length; k++){
       const fr = frags[k], p = S.u - fr.start;
-      if(p > 0 && p < fr.len){ const x = left + (fr.e - p)*cw, i = Math.max(fr.s0, Math.min(fr.e - 1, Math.floor(fr.e - p))); enzyme(c, x, topNew(i), 34, 20, POL, topNew(i) + 17, 1, true); }
+      if(p > 0 && p < fr.len){
+        const x = left + (fr.e - p)*cw, i = Math.max(fr.s0, Math.min(fr.e - 1, Math.floor(fr.e - p)));
+        enzyme(c, x, topNew(i), 34, 20, 1); named.push(['DNA polymerase', x, topNew(i), 34, 20, 1, 1]);
+      }
       if(k > 0 && S.u >= fr.end && S.u < fr.end + SEAL){
-        const a = Math.min(1, (S.u - fr.end)/0.2, (fr.end + SEAL - S.u)/0.2);
-        enzyme(c, left + fr.s0*cw, topNew(fr.s0), 20, 20, 'Ligase', topNew(fr.s0) + 17, a, true, true);
+        const a = Math.min(1, (S.u - fr.end)/0.2, (fr.end + SEAL - S.u)/0.2), x = left + fr.s0*cw;
+        enzyme(c, x, topNew(fr.s0), 20, 20, a, true); named.push(['Ligase', x, topNew(fr.s0), 20, 20, a, 1]);
       }
     }
   }
-  // the end: two identical molecules
+  // labels, most important first
+  const lx = left - 14, rx = left + N*cw + 14;
   if(S.u >= uSynth + 0.8){
     const a = Math.min(1, (S.u - uSynth - 0.8)/0.6);
-    c.globalAlpha = a;
-    text(c, 'Copy 1: one original strand + one new strand', W/2, topOld(0) - 16, C.ink, 'center', 11);
-    text(c, 'Copy 2: one new strand + one original strand', W/2, botOld(0) + 16, C.ink, 'center', 11);
-    c.globalAlpha = 1;
+    place(c, 'Copy 1: one original strand + one new strand', [[W/2, topOld(0) - 16, 'center']], C.ink, 11, true, a);
+    place(c, 'Copy 2: one new strand + one original strand', [[W/2, botOld(0) + 16, 'center']], C.ink, 11, true, a);
+  }
+  // strand ends: 5′ and 3′
+  place(c, '5′', [[lx, topOld(0)]], C.muted, 11, true); place(c, '3′', [[rx, topOld(N - 1)]], C.muted, 11, true);
+  place(c, '3′', [[lx, botOld(0)]], C.muted, 11, true); place(c, '5′', [[rx, botOld(N - 1)]], C.muted, 11, true);
+  if(lagInfo(0).has && sepAt(0) > 0.9) place(c, '3′', [[lx, topNew(0)]], C.accent, 11, true);
+  if(lagInfo(N - 1).has) place(c, '5′', [[rx, topNew(N - 1)]], C.accent, 11, true);
+  if(leadHas(0) && sepAt(0) > 0.9) place(c, '5′', [[lx, botNew(0)]], C.accent, 11, true);
+  if(leadHas(N - 1)) place(c, '3′', [[rx, botNew(N - 1)]], C.accent, 11, true);
+  // enzyme names: only where the stage is wide enough (on a phone the key names the shapes)
+  if(W >= 640){
+    for(const [name, x, y, w, h, a, side] of named){
+      if(side === 0){   // helicase: above the molecule, else beside it, else below
+        place(c, name, [[x, yMid - gap/2 - D - 16, 'center'], [x + w/2 + 8, yMid - gap/2 - 12, 'left'], [x, yMid + gap/2 + D + 16, 'center']], C.ink, 11, false, a);
+      } else {          // polymerase and ligase sit on a new strand; their names go in the gap between the copies
+        const dy = side*17;
+        place(c, name, [[x - w/2 - 6, y + dy, 'right'], [x + w/2 + 6, y + dy, 'left'], [x - w/2 - 6, y + 2*dy, 'right'], [x + w/2 + 6, y + 2*dy, 'left']], C.ink, 11, false, a);
+      }
+    }
+    // strand names, if there is room
+    if(sepAt(0) > 0.9 && S.u < uSynth + 0.5){
+      if(lagInfo(0).has) place(c, 'lagging strand', [[left + 2, topNew(0) + 15, 'left']], C.muted, 10, false);
+      if(leadHas(0)) place(c, 'leading strand', [[left + 2, botNew(0) - 15, 'left']], C.muted, 10, false);
+    }
   }
 }
 
@@ -4654,12 +4676,6 @@ function updateText(){
   $('drFrags').textContent = plural(made, 'fragment');
   $('drStatus').textContent = (S.paused && S.state === 'running' ? 'Paused · ' : '') + statusText();
 }
-function updateCounts(){
-  const n = b => [...S.seq].filter(x => x === b).length;
-  const A = n('A') + n('T'), Cn = n('C') + n('G');    // both strands together
-  $('drAT').textContent = A + ' A, ' + A + ' T';
-  $('drCG').textContent = Cn + ' C, ' + Cn + ' G';
-}
 
 // ---------- controls ----------
 const pauseBtn = $('drStart');
@@ -4669,26 +4685,27 @@ function syncPause(){
   pauseBtn.textContent = running ? (S.paused ? 'Resume' : 'Pause') : S.state === 'ready' ? 'Start' : 'Restart';
   pauseBtn.setAttribute('aria-pressed', String(running && S.paused));
   $('drStep').disabled = S.state === 'done';
+  $('drBack').disabled = S.state === 'ready';
 }
 function start(){ S.u = 0; S.paused = false; S.state = 'running'; syncPause(); updateText(); requestDraw(); }
 function togglePause(){ S.paused = !S.paused; syncPause(); updateText(); requestDraw(); }
 pauseBtn.addEventListener('click', () => { if(S.state === 'running') togglePause(); else start(); });
-// Step: pause and move the fork on by one base pair
-$('drStep').addEventListener('click', () => {
-  if(S.state === 'done') return;
-  if(S.state === 'ready'){ S.state = 'running'; S.u = 0; }
+// Step forward / back: pause and move the fork one base pair either way
+function stepTo(u){
+  S.u = Math.max(0, Math.min(uEnd, u));
   S.paused = true;
-  S.u = Math.min(uEnd, Math.floor(S.u + 1e-6) + 1);
-  if(S.u >= uEnd){ S.state = 'done'; }
+  S.state = S.u <= 0 ? 'ready' : S.u >= uEnd ? 'done' : 'running';
   settleUntil = performance.now() + 450;
   syncPause(); updateText(); requestDraw();
-});
+}
+$('drStep').addEventListener('click', () => { if(S.state !== 'done') stepTo(Math.floor(S.u + 1e-6) + 1); });
+$('drBack').addEventListener('click', () => { if(S.state !== 'ready') stepTo(Math.ceil(S.u - 1e-6) - 1); });
 const slow = $('drSlow');
 slow.addEventListener('click', () => {
   const on = slow.getAttribute('aria-pressed') !== 'true';
   slow.setAttribute('aria-pressed', String(on)); S.speed = on ? SLOW : RATE; saveState();
 });
-function reset(){ S.state = 'ready'; S.u = 0; S.paused = false; schedule(); layout(); syncPause(); updateText(); updateCounts(); }
+function reset(){ S.state = 'ready'; S.u = 0; S.paused = false; schedule(); layout(); syncPause(); updateText(); }
 
 // template sequence: letters other than A, T, C, G are dropped
 const seqIn = $('drSeq'), seqMsg = $('drSeqMsg');
@@ -4701,7 +4718,6 @@ function setSeq(raw){
 }
 seqIn.addEventListener('change', () => setSeq(seqIn.value));
 seqIn.addEventListener('keydown', e => { if(e.key === 'Enter') setSeq(seqIn.value); });
-$('drRandom').addEventListener('click', () => setSeq(randSeq(16)));
 
 // ---------- remember settings across a refresh (this browser only) ----------
 let booted = false;
@@ -4728,7 +4744,7 @@ document.addEventListener('keydown', e => {
 // ---------- boot ----------
 loadState();
 seqIn.value = S.seq;
-schedule(); syncPause(); updateCounts();
+schedule(); syncPause();
 booted = true;
 new ResizeObserver(layout).observe($('drStageWrap'));
 const mq = matchMedia('(prefers-color-scheme: dark)');
