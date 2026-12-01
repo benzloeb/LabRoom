@@ -4059,9 +4059,9 @@ function draw(){
   // free-body arrows from each block's centre; one scale for every force on screen
   const all = sol.b1.concat(S.mystery ? [] : sol.b2);
   const maxF = Math.max(1, ...all.map(f => Math.hypot(f.x, f.y)));
-  // the biggest force on screen is 0.6 m long; the rest grow with force^0.6, so a light block's arrows
-  // stay readable next to a heavy block's while a bigger force always has the longer arrow
-  const LMAX = 0.6*ppm, arrowLen = F => Math.max(22, LMAX*Math.pow(F/maxF, 0.6));
+  // every arrow is at least 22 px and grows with force^0.6 up to 0.6 m for the biggest force on screen:
+  // not proportional, but a bigger force (so a heavier block's weight) always has a longer arrow
+  const LMIN = 22, LMAX = Math.max(LMIN + 20, 0.6*ppm), arrowLen = F => LMIN + (LMAX - LMIN)*Math.pow(F/maxF, 0.6);
   [sol.b1, sol.b2].forEach((forces, i) => {
     if(i === 1 && S.mystery) return;
     const b = g.blocks[i];
