@@ -417,7 +417,7 @@ body{font-size:15px}
 .dr .seqrow{display:flex; gap:8px; align-items:center; flex-wrap:wrap}
 .dr .seqrow input{flex:1 1 220px; min-width:0; font-family:var(--f-mono); font-size:1rem; letter-spacing:.12em; text-transform:uppercase;
   padding:7px 10px; border:1px solid var(--line); border-radius:8px; background:var(--panel); color:var(--ink)}
-.dr .pairs{display:flex; gap:18px; flex-wrap:wrap; font-size:.9rem}
+.dr .pairs{display:flex; flex-direction:column; gap:6px; font-size:.9rem}
 .dr .pair{display:inline-flex; align-items:center; gap:8px}
 .dr .chip{display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; border-radius:5px;
   font-family:var(--f-mono); font-weight:600; font-size:.8rem; color:var(--panel)}
@@ -1330,14 +1330,13 @@ a:focus-visible{outline:3px solid var(--accent); outline-offset:2px; border-radi
     </div>
 
     <div class="panel a-template">
-      <span class="eyebrow">Template DNA</span>
-      <label for="drSeq" class="note">Top strand, read 5′ → 3′ (4 to 20 bases: A, T, C, G)</label>
+      <label for="drSeq" class="eyebrow">Template DNA · top strand, 5′ → 3′</label>
       <div class="seqrow">
         <input id="drSeq" type="text" maxlength="20" autocomplete="off" spellcheck="false" aria-label="Top strand sequence, 4 to 20 bases">
       </div>
       <div class="pairs">
-        <span class="pair"><svg width="54" height="22" viewBox="0 0 54 22" aria-hidden="true"><path d="M1 2H24v4h5v10h-5v4H1z" style="fill:var(--baseA)"/><path d="M53 2H24v4h5v10h-5v4H53z" style="fill:var(--baseT)"/><text x="11" y="15" text-anchor="middle" style="fill:var(--panel); font:600 12px var(--f-mono)">A</text><text x="41" y="15" text-anchor="middle" style="fill:var(--panel); font:600 12px var(--f-mono)">T</text></svg>A pairs with T</span>
-        <span class="pair"><svg width="54" height="22" viewBox="0 0 54 22" aria-hidden="true"><path d="M1 2H24v4a5 5 0 0 1 0 10v4H1z" style="fill:var(--baseG)"/><path d="M53 2H24v4a5 5 0 0 1 0 10v4H53z" style="fill:var(--baseC)"/><text x="11" y="15" text-anchor="middle" style="fill:var(--panel); font:600 12px var(--f-mono)">G</text><text x="41" y="15" text-anchor="middle" style="fill:var(--panel); font:600 12px var(--f-mono)">C</text></svg>G pairs with C</span>
+        <span class="pair"><svg width="54" height="22" viewBox="0 0 54 22" aria-hidden="true"><path d="M1 2H24v4h5v10h-5v4H1z" style="fill:var(--baseA)"/><path d="M53 2H24v4h5v10h-5v4H53z" style="fill:var(--baseT)"/><text x="11" y="15" text-anchor="middle" style="fill:var(--panel); font:600 12px var(--f-mono)">A</text><text x="41" y="15" text-anchor="middle" style="fill:var(--panel); font:600 12px var(--f-mono)">T</text></svg><span><b>A</b> adenine pairs with <b>T</b> thymine</span></span>
+        <span class="pair"><svg width="54" height="22" viewBox="0 0 54 22" aria-hidden="true"><path d="M1 2H24v4a5 5 0 0 1 0 10v4H1z" style="fill:var(--baseG)"/><path d="M53 2H24v4a5 5 0 0 1 0 10v4H53z" style="fill:var(--baseC)"/><text x="11" y="15" text-anchor="middle" style="fill:var(--panel); font:600 12px var(--f-mono)">G</text><text x="41" y="15" text-anchor="middle" style="fill:var(--panel); font:600 12px var(--f-mono)">C</text></svg><span><b>G</b> guanine pairs with <b>C</b> cytosine</span></span>
       </div>
       <div class="legend">
         <span><i style="background:var(--ink)"></i>Original strand</span>
@@ -1354,8 +1353,9 @@ a:focus-visible{outline:3px solid var(--accent); outline-offset:2px; border-radi
       <table class="vocab-table">
         <thead><tr><th>Term</th><th>Meaning</th></tr></thead>
         <tbody>
-          <tr><td><b>Nucleotide</b></td><td>One building block of DNA: a sugar, a phosphate and a base (A, T, C or G)</td></tr>
-          <tr><td><b>Base pair</b></td><td>Two bases joined across the strands: A with T, C with G</td></tr>
+          <tr><td><b>Nucleotide</b></td><td>One building block of DNA: a sugar, a phosphate and a base</td></tr>
+          <tr><td><b>Bases</b></td><td>The four letters of DNA: adenine (A), thymine (T), guanine (G) and cytosine (C)</td></tr>
+          <tr><td><b>Base pair</b></td><td>Two bases joined across the strands: adenine with thymine (A–T), guanine with cytosine (G–C)</td></tr>
           <tr><td><b>Helicase</b></td><td>The enzyme that unzips the double helix into two single strands</td></tr>
           <tr><td><b>DNA polymerase</b></td><td>The enzyme that adds matching nucleotides to build a new strand, always 5′ → 3′</td></tr>
           <tr><td><b>Leading strand</b></td><td>The new strand built continuously, following the fork</td></tr>
