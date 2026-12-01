@@ -469,6 +469,9 @@ a:focus-visible{outline:3px solid var(--accent); outline-offset:2px; border-radi
 .empty{padding:28px; border:1px dashed var(--line); border-radius:14px; color:var(--muted); text-align:center; display:flex; flex-direction:column; gap:10px; align-items:center}
 .empty b{color:var(--ink); font-size:1.05rem}
 .empty a{color:var(--accent); font-weight:600}
+/* request a lab: a quiet line under the cards */
+.request{margin:26px 0 0; color:var(--muted); text-align:center}
+.request a{color:var(--accent); font-weight:600}
 /* search: matches lab titles and tags */
 .search{position:relative; max-width:520px; margin-bottom:20px}
 .search svg{position:absolute; left:14px; top:50%; transform:translateY(-50%); color:var(--muted); pointer-events:none}
@@ -524,6 +527,7 @@ a:focus-visible{outline:3px solid var(--accent); outline-offset:2px; border-radi
       <span class="count" data-count="physics"></span>
     </a>
   </div>
+  <p class="request">Want a lab that isn't here? <a class="req" href="#" target="_blank" rel="noopener">Request a lab →</a></p>
 </section>
 
 <!-- One subject: its labs (filled in from LABS below) -->
@@ -538,6 +542,7 @@ a:focus-visible{outline:3px solid var(--accent); outline-offset:2px; border-radi
   </div>
   <p class="result-count" id="subjectCount" aria-live="polite"></p>
   <div class="labs" id="labList"></div>
+  <p class="request">Want a lab that isn't here? <a class="req" id="subjectRequest" href="#" target="_blank" rel="noopener">Request a lab →</a></p>
 </section>
 
 <!-- Labs: each one is a view of its own -->
@@ -4827,6 +4832,11 @@ function labCard(l, q, showSubject){
 function noMatch(q){
   return '<div class="empty"><b>No labs match “' + esc(q.trim()) + '”.</b><span>Try another word, like gravity, energy or velocity.</span></div>';
 }
+// lab requests go to a Google Form; a subject page fills in its subject
+const REQUEST_FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSdMyR57daS-EyRyZrJrwUDDmP1I9oZgDcLauvOyusuyCFx1qw/viewform';
+const requestUrl = subject => REQUEST_FORM + (subject ? '?usp=pp_url&entry.2007521653=' + encodeURIComponent(subject) : '');
+document.querySelectorAll('a.req').forEach(a => a.href = requestUrl());
+
 function countText(n, q){ return n + (n === 1 ? ' lab matches' : ' labs match') + ' “' + q.trim() + '”'; }
 
 // home: an empty box shows the subjects; typing shows matching labs from every subject
@@ -4872,6 +4882,7 @@ function showSubject(key){
   if(currentSubject !== key){ searchSubject.value = ''; currentSubject = key; }
   $('subjectTitle').textContent = sub.name + ' labs';
   $('subjectBlurb').textContent = sub.blurb;
+  $('subjectRequest').href = requestUrl(sub.name);
   renderSubject();
   crumbs([{label:'Subjects', href:'#home'}, {label:sub.name}]);
   return 'view-subject';
